@@ -1,8 +1,6 @@
-# Activated via SPRING_PROFILES_ACTIVE=render (e.g., from render.yaml Blueprint).
-# Builds the PostgreSQL JDBC URL from Render's fromDatabase properties while still
-# honoring an explicit DB_URL if provided.
+# Activate with SPRING_PROFILES_ACTIVE=render. TiDB Cloud Starter uses MySQL TLS.
 spring:
   datasource:
-    url: ${DB_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:vms_db}}
+    url: ${DB_URL:jdbc:mysql://${DB_HOST:gateway01.ap-southeast-1.prod.aws.tidbcloud.com}:${DB_PORT:4000}/${DB_NAME:vms_db}?sslMode=VERIFY_IDENTITY}
     username: ${DB_USERNAME:}
     password: ${DB_PASSWORD:}

@@ -1,6 +1,5 @@
-# Render Blueprint for Stark Group VMS Backend + PostgreSQL
-# Apply docs/schema-postgresql.sql to the provisioned PostgreSQL database before first login.
-
+# Render Blueprint for the Stark Group VMS backend with TiDB Cloud Starter.
+# Apply docs/schema-mysql.sql to the TiDB database before the first deployment.
 services:
   - type: web
     name: stark-vms-backend
@@ -13,26 +12,12 @@ services:
     envVars:
       - key: SPRING_PROFILES_ACTIVE
         value: render
-      - key: DB_HOST
-        fromDatabase:
-          name: stark-vms-db
-          property: host
-      - key: DB_PORT
-        fromDatabase:
-          name: stark-vms-db
-          property: port
-      - key: DB_NAME
-        fromDatabase:
-          name: stark-vms-db
-          property: database
+      - key: DB_URL
+        value: jdbc:mysql://gateway01.ap-southeast-1.prod.aws.tidbcloud.com:4000/vms_db?sslMode=VERIFY_IDENTITY
       - key: DB_USERNAME
-        fromDatabase:
-          name: stark-vms-db
-          property: user
+        sync: false
       - key: DB_PASSWORD
-        fromDatabase:
-          name: stark-vms-db
-          property: password
+        sync: false
       - key: VMS_AUTH_USERNAME
         sync: false
       - key: VMS_AUTH_PASSWORD
@@ -47,11 +32,3 @@ services:
         value: "10485760"
       - key: VMS_STORAGE_PROVIDER
         value: database
-
-databases:
-  - name: stark-vms-db
-    plan: free
-    region: singapore
-    postgresMajorVersion: "16"
-    databaseName: vms_db
-    user: vms_app
