@@ -2,9 +2,12 @@ package com.starkvms.vmsbackend.infrastructure.persistence.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 @Entity
@@ -32,6 +35,10 @@ public class VehicleEntity {
 
     @Column(nullable = false, length = 64)
     private String status;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "driver_id", unique = true)
+    private DriverEntity driver;
 
     protected VehicleEntity() {
         // Required by JPA.
@@ -73,6 +80,14 @@ public class VehicleEntity {
 
     public String getStatus() {
         return status;
+    }
+
+    public DriverEntity getDriver() {
+        return driver;
+    }
+
+    public void assignDriver(DriverEntity driver) {
+        this.driver = driver;
     }
 
     public void updateDetails(String vehicleNumber, String company, String type,

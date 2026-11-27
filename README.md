@@ -1,76 +1,51 @@
 # VMS Backend
 
-Standalone Java Spring Boot service for the Vehicle Management System. The Flutter Web application remains in the separate `vms-frontend` repository; it is not included in this Maven build.
+Standalone Java Spring Boot service for the Stark Group Vehicle Management System. The Flutter Web application remains in the separate `vms-frontend-extended` repository; it is not included in this Maven build.
 
 ## Current scope
 
-The backend includes Spring MVC, Spring Security, Spring Data JPA, Bean Validation, MySQL-compatible local development, PostgreSQL deployment support, JSON authentication, and the vehicle REST API. It remains a separate project from the Flutter frontend.
+The backend includes Spring MVC, Spring Security, Spring Data JPA, Bean Validation, MySQL-compatible local development, PostgreSQL deployment support, JSON authentication, server-side pagination/sorting/filtering, private document upload/download behind `DocumentStorageService`, configurable document expiry tracking, maintenance history, driver management with 1-to-1 assignment rules, and server-side dashboard aggregates.
 
 ## Authentication
 
-`POST /api/v1/auth/login` accepts an email and password and returns an 8-hour opaque Bearer token. Vehicle operations require that token. `GET /api/v1/auth/session` validates a saved token, and `POST /api/v1/auth/logout` revokes it. Read the [authentication contract](docs/auth-api.md).
+`POST /api/v1/auth/login` accepts an email and password and returns an 8-hour opaque Bearer token. All vehicle, document, maintenance, driver, and dashboard endpoints—including document file downloads—require `Authorization: Bearer <accessToken>`. Read the [authentication contract](docs/auth-api.md).
 
-The course user is configured through `VMS_AUTH_USERNAME` and `VMS_AUTH_PASSWORD` in `.env` or deployment environment variables. Spring Security applies its password encoder to the in-memory course account at startup. Tokens are held server-side as hashes and are revoked on restart. Passwords and tokens are not logged.
+## API documentation
 
-## Local MySQL connection
+- [Authentication API](docs/auth-api.md)
+- [Vehicle, Document & Maintenance API](docs/vehicle-api.md)
+- [Driver & Dashboard API](docs/driver-api.md)
 
-The local connection defaults to MySQL at `127.0.0.1:3306`, database `vms_db`, and application user `vms_app`. Create a private `.env` from `.env.example` and set strong local database and course-account passwords. `.env` is ignored by Git; never commit its contents or administrator credentials.
+## Database schema and migrations
 
-The application expects the `vehicles` table to match `VehicleEntity`; the local developer database has this table created with a unique constraint on `vehicle_number`. Hibernate schema generation remains disabled (`ddl-auto: none`).
+Hibernate schema generation remains disabled (`ddl-auto: none`).
 
-The endpoint `GET /api/v1/health/database` executes `SELECT 1` and returns HTTP 200 when the configured database is reachable, or HTTP 503 when the connectivity check fails.
+- **Fresh PostgreSQL setup**: apply [`docs/schema-postgresql.sql`](docs/schema-postgresql.sql).
+- **Fresh MySQL 8+ setup**: apply [`docs/schema-mysql.sql`](docs/schema-mysql.sql).
+- **Upgrading an existing Assignment 1 database**: apply [`docs/migration-v2-postgresql.sql`](docs/migration-v2-postgresql.sql) or [`docs/migration-v2-mysql.sql`](docs/migration-v2-mysql.sql).
 
-H2 is included only for the test profile; tests do not require a live database. Test login credentials are generated at runtime.
+## Configuration & Document Storage
 
-## Requirements
+Copy `.env.example` to `.env` for local development (never commit `.env` or `storage/`).
 
-- Java 17 or newer
-- Apache Maven 3.6.3 or newer
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `DB_URL` | `jdbc:mysql://127.0.0.1:3306/vms_db` | JDBC URL (MySQL or PostgreSQL) |
+| `DB_USERNAME` / `DB_PASSWORD` | `vms_app` / empty | Database credentials |
+| `VMS_AUTH_USERNAME` / `VMS_AUTH_PASSWORD` | required | Course login credentials |
+| `VMS_DOC_EXPIRING_SOON_DAYS` | `30` | Configurable expiring-soon threshold in days |
+| `VMS_DOC_MAX_FILE_SIZE_BYTES` | `10485760` | Max upload size per document (10 MB) |
+| `VMS_STORAGE_PROVIDER` | `local` | Storage provider: `local` (filesystem) or `database` (DB blobs) |
+| `VMS_STORAGE_LOCAL_DIR` | `./storage/vehicle-documents` | Local filesystem root when `VMS_STORAGE_PROVIDER=local` |
+
+### Render deployment & document persistence
+
+See the step-by-step [Render Deployment Guide](docs/render-deployment.md) and [`render.yaml`](render.yaml) Blueprint for provisioning PostgreSQL, applying `docs/schema-postgresql.sql`, configuring `/api/v1/health/database`, CORS, and choosing durable storage (`VMS_STORAGE_PROVIDER=database` on Render Free vs. a paid Persistent Disk with `local`, or adding an S3/R2/GCS `DocumentStorageService` implementation).
 
 ## Run and verify
 
 ```bash
-mvn clean verify
+mvn test
 mvn spring-boot:run
 curl --fail http://localhost:8080/api/v1/health/database
 ```
-
-The service listens on port `8080` with the `/api/v1` context path by default. Override these with `SERVER_PORT` and `SERVER_SERVLET_CONTEXT_PATH`.
-
-## Deploy to Render
-
-Render can build this Java service from the included `Dockerfile`. Create a Render Web Service from `vms-backend`, select Docker, and use the repository root as the Dockerfile path. Spring Boot binds to Render's `PORT` on `0.0.0.0`; the database health check is `GET /api/v1/health/database`.
-
-Set these environment variables in Render (never commit their values):
-
-- `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` for the Render PostgreSQL database.
-- `VMS_AUTH_USERNAME` and `VMS_AUTH_PASSWORD` for the course login.
-- `CORS_ALLOWED_ORIGIN_PATTERNS=https://stark-vehicle-management.netlify.app` for the deployed frontend.
-- Optionally `VMS_AUTH_TOKEN_TTL_SECONDS` (defaults to `28800`).
-
-For a no-cost course deployment, create a Free Render Postgres database in the same region as the web service and use its **internal** connection details. Render Free Postgres is limited to 1 GB and expires 30 days after creation, so it is appropriate for a temporary demo rather than long-term data storage. Render Free web services can connect to same-region data stores over the private network. See [Render Free plan limits](https://render.com/docs/free) and [connecting to Render Postgres](https://render.com/docs/postgresql-creating-connecting).
-
-Set `DB_URL` to a JDBC URL in this form, replacing the placeholders with the internal host and database name shown by Render:
-
-```text
-jdbc:postgresql://<internal-host>:5432/<database-name>
-```
-
-Set `DB_USERNAME` and `DB_PASSWORD` from that same Render database. Before the first deploy, apply [`docs/schema-postgresql.sql`](docs/schema-postgresql.sql) to the database: schema creation is intentionally not automatic (`ddl-auto: none`).
-
-The JDBC URL and credentials can be overridden with `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD`. Never commit production credentials.
-
-## Package responsibilities
-
-| Package | Responsibility |
-| --- | --- |
-| `api.controller` | HTTP request and response adapters |
-| `api.dto` | Request and response payload types |
-| `application.service` | Use-case orchestration and transaction boundaries |
-| `domain.model` | Business concepts and rules |
-| `infrastructure.persistence.entity` | JPA persistence mappings |
-| `infrastructure.persistence.repository` | Database access adapters |
-| `shared.validation` | Reusable validation support |
-| `shared.exception` | Error types and HTTP error mapping |
-
-Keep transport types separate from persistence entities. Controllers should delegate to services; repositories should remain behind application/domain-facing interfaces as the code grows.

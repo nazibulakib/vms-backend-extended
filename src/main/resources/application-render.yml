@@ -1,0 +1,8 @@
+# Activated via SPRING_PROFILES_ACTIVE=render (e.g., from render.yaml Blueprint).
+# Builds the PostgreSQL JDBC URL from Render's fromDatabase properties while still
+# honoring an explicit DB_URL if provided.
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:vms_db}}
+    username: ${DB_USERNAME:}
+    password: ${DB_PASSWORD:}

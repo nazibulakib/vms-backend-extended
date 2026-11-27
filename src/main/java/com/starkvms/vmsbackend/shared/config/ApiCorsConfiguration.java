@@ -25,8 +25,9 @@ public class ApiCorsConfiguration implements WebMvcConfigurer {
     public void addCorsMappings(CorsRegistry registry) {
         registry.addMapping("/**")
                 .allowedOriginPatterns(allowedOriginPatterns)
-                .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
+                .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                 .allowedHeaders("Accept", "Content-Type", "Authorization")
+                .exposedHeaders("Content-Disposition", "Location")
                 .maxAge(3600);
     }
 }

@@ -1,56 +1,56 @@
-# Vehicle API
+# Vehicle, Document, and Maintenance API
 
-The API is served under `/api/v1`. Vehicle JSON uses these fields: `id` (response only), `vehicleNumber`, `company`, `type`, `brand`, `model`, and `status`. All request fields are required non-blank strings. Maximum lengths are 64 for `vehicleNumber`, `type`, and `status`; 120 for `company`; and 100 for `brand` and `model`.
+The API is served under `/api/v1`. All endpoints require `Authorization: Bearer <accessToken>` returned by `POST /auth/login`. See [auth-api.md](auth-api.md).
 
-All vehicle endpoints require the `Authorization: Bearer <accessToken>` header returned by `POST /auth/login`. See [auth-api.md](auth-api.md) for the login contract.
+## Vehicle Status & Expiry Enums
 
-Vehicle numbers are trimmed and converted to uppercase before storage and comparison. They must be unique.
+- **Vehicle Status (`status`)**: `ACTIVE`, `INACTIVE`, `MAINTENANCE` (validated strictly on backend).
+- **Document Type (`documentType`)**: `REGISTRATION`, `TAX_TOKEN`, `INSURANCE`, `FITNESS_CERTIFICATE`, `OTHER`.
+- **Document Expiry Status (`expiryStatus`)**: `EXPIRED`, `EXPIRING_SOON`, `VALID`, `NO_EXPIRY`.
+  - Documents with `expiryDate == null` always evaluate to `NO_EXPIRY` and are never treated as expired.
+  - The expiring-soon window is configured once via `app.documents.expiring-soon-days` (`VMS_DOC_EXPIRING_SOON_DAYS`, default `30`).
+- **Vehicle Expiry Aggregate (`expiryStatus`)**: `EXPIRED`, `EXPIRING_SOON`, `VALID`, `NONE`.
 
-## Endpoints
+## Vehicle Endpoints
 
 | Method | Path | Description | Success |
 | --- | --- | --- | --- |
-| `POST` | `/vehicles` | Create a vehicle | `201 Created`, response body and `Location` header |
-| `GET` | `/vehicles` | List vehicles ordered by vehicle number | `200 OK`, JSON array |
-| `GET` | `/vehicles/{id}` | Read one vehicle | `200 OK`, response body |
-| `PUT` | `/vehicles/{id}` | Replace the vehicle fields | `200 OK`, updated response body |
-| `DELETE` | `/vehicles/{id}` | Delete one vehicle | `204 No Content` |
+| `POST` | `/vehicles` | Create a vehicle | `201 Created` + `Location` |
+| `GET` | `/vehicles` | Server-side search, filter, sort, and paginate vehicles | `200 OK` (`PagedResponse<VehicleResponse>`) |
+| `GET` | `/vehicles/{id}` | Read one vehicle with driver, expiry, and maintenance summary | `200 OK` |
+| `PUT` | `/vehicles/{id}` | Replace vehicle fields (preserves driver, docs, maintenance) | `200 OK` |
+| `PATCH` | `/vehicles/{id}/status` | Update vehicle status (`{ "status": "MAINTENANCE" }`) | `200 OK` |
+| `PUT` | `/vehicles/{id}/driver` | Assign or change driver (`{ "driverId": 5 }`) | `200 OK` |
+| `DELETE` | `/vehicles/{id}/driver` | Unassign current driver | `200 OK` |
+| `DELETE` | `/vehicles/{id}` | Delete vehicle, documents, stored files, and maintenance | `204 No Content` |
 
-## Request body
+### `GET /vehicles` Query Parameters
 
-`POST /vehicles` and `PUT /vehicles/{id}` accept the same JSON shape:
+- `search`: optional substring search across `vehicleNumber`, `brand`, `model`, `company`, `type`, `driver.fullName`, `driver.licenseNumber`.
+- `status`: optional (`ACTIVE`, `INACTIVE`, `MAINTENANCE`).
+- `expiryStatus`: optional (`EXPIRED`, `EXPIRING_SOON`, `VALID`, `NONE`).
+- `driverId`: optional `Long`.
+- `assigned`: optional `boolean` (`true` or `false`).
+- `page`: `0`-based page index (default `0`).
+- `size`: page size `1..100` (default `10`).
+- `sortBy`: allowlisted sort field (`vehicleNumber`, `company`, `type`, `brand`, `model`, `status`, `id`; default `vehicleNumber`).
+- `sortDir`: `asc` or `desc` (default `asc`).
 
-```json
-{
-  "vehicleNumber": "ABC-123",
-  "company": "Stark Group",
-  "type": "Truck",
-  "brand": "Volvo",
-  "model": "FH",
-  "status": "Active"
-}
-```
+## Vehicle Document Endpoints
 
-## Response body
+| Method | Path | Description | Success |
+| --- | --- | --- | --- |
+| `GET` | `/vehicles/{vehicleId}/documents` | List documents and expiry counts | `200 OK` |
+| `POST` | `/vehicles/{vehicleId}/documents` | Upload `multipart/form-data` (`file`, `documentType`, optional `expiryDate`, optional `notes`) | `201 Created` |
+| `GET` | `/vehicles/{vehicleId}/documents/{documentId}/file` | Authenticated file download/view (`?download=true` for attachment) | `200 OK` binary stream |
+| `DELETE` | `/vehicles/{vehicleId}/documents/{documentId}` | Delete document metadata and stored file | `204 No Content` |
 
-```json
-{
-  "id": 1,
-  "vehicleNumber": "ABC-123",
-  "company": "Stark Group",
-  "type": "Truck",
-  "brand": "Volvo",
-  "model": "FH",
-  "status": "Active"
-}
-```
+Allowed upload extensions: `.pdf`, `.png`, `.jpg`, `.jpeg`, `.webp`. Maximum file size defaults to 10 MB (`VMS_DOC_MAX_FILE_SIZE_BYTES`).
 
-## Common errors
+## Maintenance Endpoints
 
-Errors use `{ "message": "..." }`.
-
-| Status | Cause | Example message |
-| --- | --- | --- |
-| `400 Bad Request` | Missing, blank, or overlong request field | `Vehicle number is required` |
-| `404 Not Found` | Vehicle ID does not exist | `Vehicle with id 42 was not found.` |
-| `409 Conflict` | Vehicle number already exists | `A vehicle with this vehicle number already exists.` |
+| Method | Path | Description | Success |
+| --- | --- | --- | --- |
+| `GET` | `/vehicles/{vehicleId}/maintenance` | List maintenance records newest first (`serviceDate DESC, id DESC`) with `totalRecords`, `totalCost`, `latestServiceDate` | `200 OK` |
+| `POST` | `/vehicles/{vehicleId}/maintenance` | Create maintenance record (`serviceDate`, `maintenanceType`, `cost`, `vendor`, optional `notes`) | `201 Created` |
+| `DELETE` | `/vehicles/{vehicleId}/maintenance/{recordId}` | Delete maintenance record | `204 No Content` |

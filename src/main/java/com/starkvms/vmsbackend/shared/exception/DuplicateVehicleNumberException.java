@@ -1,6 +1,6 @@
 package com.starkvms.vmsbackend.shared.exception;
 
-public class DuplicateVehicleNumberException extends RuntimeException {
+public class DuplicateVehicleNumberException extends ConflictException {
 
     public DuplicateVehicleNumberException() {
         super("A vehicle with this vehicle number already exists.");

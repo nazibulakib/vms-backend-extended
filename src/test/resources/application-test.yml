@@ -6,3 +6,11 @@ spring:
   jpa:
     hibernate:
       ddl-auto: none
+
+app:
+  documents:
+    expiring-soon-days: 30
+    max-file-size-bytes: 10485760
+  storage:
+    provider: local
+    local-dir: ${java.io.tmpdir}/vms-test-storage

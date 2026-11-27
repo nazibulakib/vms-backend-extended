@@ -17,6 +17,10 @@ spring:
     hibernate:
       ddl-auto: none
     open-in-view: false
+  servlet:
+    multipart:
+      max-file-size: ${VMS_MAX_FILE_SIZE:10MB}
+      max-request-size: ${VMS_MAX_REQUEST_SIZE:12MB}
 
 app:
   cors:
@@ -25,3 +29,9 @@ app:
     username: ${VMS_AUTH_USERNAME:}
     password: ${VMS_AUTH_PASSWORD:}
     token-ttl-seconds: ${VMS_AUTH_TOKEN_TTL_SECONDS:28800}
+  documents:
+    expiring-soon-days: ${VMS_DOC_EXPIRING_SOON_DAYS:30}
+    max-file-size-bytes: ${VMS_DOC_MAX_FILE_SIZE_BYTES:10485760}
+  storage:
+    provider: ${VMS_STORAGE_PROVIDER:local}
+    local-dir: ${VMS_STORAGE_LOCAL_DIR:./storage/vehicle-documents}

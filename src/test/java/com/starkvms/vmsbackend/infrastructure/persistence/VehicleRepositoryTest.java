@@ -48,6 +48,6 @@ class VehicleRepositoryTest {
 
     private VehicleEntity vehicle(String vehicleNumber) {
         return new VehicleEntity(vehicleNumber, "Stark Group", "Truck",
-                "Volvo", "FH", "Active");
+                "Volvo", "FH", "ACTIVE");
     }
 }

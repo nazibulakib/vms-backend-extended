@@ -1,0 +1,57 @@
+# Render Blueprint for Stark Group VMS Backend + PostgreSQL
+# Apply docs/schema-postgresql.sql to the provisioned PostgreSQL database before first login.
+
+services:
+  - type: web
+    name: stark-vms-backend
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/health/database
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: render
+      - key: DB_HOST
+        fromDatabase:
+          name: stark-vms-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: stark-vms-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: stark-vms-db
+          property: database
+      - key: DB_USERNAME
+        fromDatabase:
+          name: stark-vms-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: stark-vms-db
+          property: password
+      - key: VMS_AUTH_USERNAME
+        sync: false
+      - key: VMS_AUTH_PASSWORD
+        sync: false
+      - key: VMS_AUTH_TOKEN_TTL_SECONDS
+        value: "28800"
+      - key: CORS_ALLOWED_ORIGIN_PATTERNS
+        sync: false
+      - key: VMS_DOC_EXPIRING_SOON_DAYS
+        value: "30"
+      - key: VMS_DOC_MAX_FILE_SIZE_BYTES
+        value: "10485760"
+      - key: VMS_STORAGE_PROVIDER
+        value: database
+
+databases:
+  - name: stark-vms-db
+    plan: free
+    region: singapore
+    postgresMajorVersion: "16"
+    databaseName: vms_db
+    user: vms_app
