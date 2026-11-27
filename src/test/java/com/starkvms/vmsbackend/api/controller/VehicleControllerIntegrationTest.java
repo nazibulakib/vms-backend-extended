@@ -243,7 +243,8 @@ class VehicleControllerIntegrationTest {
 
         mockMvc.perform(withAuth(post(API + "/vehicles/{id}/maintenance", id).contextPath(API)
                         .contentType(APPLICATION_JSON)
-                        .content("{\"serviceDate\":\"2026-10-01\",\"maintenanceType\":\"Oil Change\",\"cost\":250.00,\"vendor\":\"Stark Garage\"}")))
+                        .content("{\"serviceDate\":\"" + LocalDate.now().minusDays(10)
+                                + "\",\"maintenanceType\":\"Oil Change\",\"cost\":250.00,\"vendor\":\"Stark Garage\"}")))
                 .andExpect(status().isCreated());
 
         mockMvc.perform(withAuth(put(API + "/vehicles/{id}", id).contextPath(API)
